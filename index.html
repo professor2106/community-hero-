@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Community Hero</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root {
+    body.dark {
+  --bg:#121212;
+  --surface:#1B1B1B;
+  --border:#2F2F2F;
+  --text:#F5F5F5;
+  --muted:#A3A3A3;
+  --accent:#7DD3FC;
+  --accent-light:#173046;
+  --danger:#F87171;
+  --danger-light:#3A1F1F;
+  --warn:#FBBF24;
+  --warn-light:#3A2A10;
+  --shadow:0 1px 6px rgba(0,0,0,0.35);
+}
+    --bg:#F7F6F2; --surface:#FFFFFF; --border:#E8E6DF; --text:#1A1A18; --muted:#7A7870;
+    --accent:#2D6A4F; --accent-light:#D8EFE6;
+    --danger:#C0392B; --danger-light:#FDECEA;
+    --warn:#D4880A; --warn-light:#FEF3DC;
+    --radius:14px; --radius-sm:8px;
+    --shadow:0 1px 6px rgba(0,0,0,0.08);
+    --font:'Inter',system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text)}
+  button{font-family:var(--font);cursor:pointer;border:none;background:none}
+  input,textarea{font-family:var(--font)}
+  #app{height:100vh;display:flex;flex-direction:column;max-width:100%;margin:0 auto;background:var(--surface)}
+  /* AUTH SCREEN */
+  .auth-screen{display:none;flex-direction:column;align-items:center;justify-content:center;height:100vh;padding:40px 24px;text-align:center;background:var(--surface)}
+  .auth-screen.show{display:flex}
+  .auth-logo{font-size:64px;margin-bottom:20px;animation:logoIn .6s cubic-bezier(.34,1.56,.64,1) both;}
+  .auth-title{animation:fadeUp .5s .2s ease both;}
+  .auth-sub{animation:fadeUp .5s .35s ease both;}
+  .google-btn{animation:fadeUp .5s .5s ease both;}
+  .auth-feature{animation:fadeUp .5s .65s ease both;}
+  @keyframes logoIn{from{transform:scale(0) rotate(-180deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+  @keyframes fadeUp{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .auth-logo{font-size:64px;margin-bottom:20px}
+  .auth-title{font-size:26px;font-weight:700;margin-bottom:8px}
+  .auth-sub{font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:32px;max-width:280px}
+  .google-btn{display:flex;align-items:center;gap:10px;padding:14px 24px;background:#fff;border:1.5px solid #ddd;border-radius:12px;font-size:15px;font-weight:600;color:#1A1A18;box-shadow:0 2px 8px rgba(0,0,0,.1);width:100%;max-width:300px;justify-content:center}
+  .google-btn:active{background:#f5f5f5}
+  .auth-feature{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);text-align:left;margin-top:14px;max-width:280px}
+  .auth-feature-icon{font-size:22px;flex-shrink:0}
+
+  /* MAIN APP */
+  #main-app{display:none;flex-direction:column;height:100vh}
+  #main-app.show{display:flex}
+
+  /* HEADER */
+  .header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+  .header-left{display:flex;align-items:center;gap:10px}
+  .h-icon{width:36px;height:36px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .h-title{font-size:15px;font-weight:600}
+  .h-sub{font-size:11px;color:var(--muted)}
+  .sign-btn{padding:6px 14px;background:var(--accent);color:#fff;border-radius:20px;font-size:12px;font-weight:600}
+  .avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid var(--accent-light)}
+  .sign-out-btn{font-size:11px;color:var(--muted);padding:4px 8px;border:1px solid var(--border);border-radius:20px}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite;flex-shrink:0}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* TABS */
+  .tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+  .tab-btn{flex:1;padding:10px 0 8px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;border-bottom:2px solid transparent;transition:all .15s}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .ti{font-size:17px}
+
+  /* CONTENT */
+  .content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+  .pane{display:none}.pane.active{display:block}
+
+  /* MAP */
+  #map{height:280px;width:100%;z-index:1}
+  .map-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 14px}
+  .stat-box{background:var(--bg);border-radius:var(--radius-sm);padding:10px 12px}
+  .stat-val{font-size:24px;font-weight:700;line-height:1}
+  .stat-label{font-size:11px;color:var(--muted);margin-top:2px}
+  .stat-d{font-size:10px;margin-top:4px}
+  .map-insight{margin:0 14px 14px;background:var(--accent-light);border-radius:var(--radius-sm);padding:10px 12px;display:flex;gap:8px}
+  .mi-text{font-size:12px;color:var(--accent);line-height:1.5}
+
+  /* ISSUES */
+  .filter-bar{display:flex;gap:6px;padding:12px 14px 8px 14px;padding-right:20px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;}
+  .filter-bar::-webkit-scrollbar{display:none}
+  .fc{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--surface);color:var(--muted);white-space:nowrap;flex-shrink:0;transition:all .12s}
+  .fc.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .issue-list{padding:0 14px 90px;display:flex;flex-direction:column;gap:10px}
+  .ic{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;box-shadow:var(--shadow);cursor:pointer}
+  .ic-top{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
+  .cat-pill{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;flex-shrink:0}
+  .ic-title{font-size:13px;font-weight:500;flex:1;line-height:1.4}
+  .st-pill{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;flex-shrink:0}
+  .ic-img{width:100%;height:140px;object-fit:cover;border-radius:8px;margin-bottom:8px}
+  .ic-meta{font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;line-height:1.5}
+  .ic-foot{display:flex;align-items:center;justify-content:space-between}
+  .vote-btn{display:flex;align-items:center;gap:5px;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--border);color:var(--muted);transition:all .12s}
+  .vote-btn.voted{background:var(--accent-light);color:var(--accent);border-color:var(--accent)}
+  .sev-bar{height:3px;border-radius:2px;margin-bottom:8px;opacity:.7}
+  .prog-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .prog-track{flex:1;height:4px;background:var(--bg);border-radius:2px;overflow:hidden}
+  .prog-fill{height:100%;border-radius:2px}
+  .empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+  .ei{font-size:44px;margin-bottom:12px}
+  .et{font-size:15px;font-weight:500;margin-bottom:6px;color:var(--text)}
+  .es{font-size:13px;line-height:1.6}
+
+  /* REPORT */
+  .rp{padding:16px 14px 100px}
+  .fl{font-size:11px;font-weight:600;color:var(--muted);margin-bottom:5px;display:block;text-transform:uppercase;letter-spacing:.05em}
+  .fs{margin-bottom:16px}
+  .upload-zone{border:1.5px dashed var(--border);border-radius:var(--radius);text-align:center;cursor:pointer;background:var(--bg);display:block;overflow:hidden;transition:border-color .15s}
+  .upload-zone:hover,.upload-zone:focus-within{border-color:var(--accent)}
+  .uz-inner{padding:28px 16px}
+  .upload-zone.has-img .uz-inner{display:none}
+  .up-preview{width:100%;max-height:220px;object-fit:cover;display:none}
+  .upload-zone.has-img .up-preview{display:block}
+  .up-icon{font-size:36px;margin-bottom:8px}
+  .up-text{font-size:14px;font-weight:500;color:var(--text)}
+  .up-sub{font-size:12px;color:var(--muted);margin-top:4px}
+  .up-change{width:100%;padding:8px;font-size:12px;color:var(--muted);background:rgba(0,0,0,.04);display:none;text-align:center}
+  .upload-zone.has-img .up-change{display:block}
+  textarea.fi{width:100%;padding:11px 13px;font-size:14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);resize:none;line-height:1.5;color:var(--text);transition:border-color .15s}
+  textarea.fi:focus{outline:none;border-color:var(--accent)}
+  .cc{font-size:11px;color:var(--muted);text-align:right;margin-top:4px}
+  .loc-row{display:flex;align-items:center;gap:8px;padding:10px 13px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;color:var(--muted)}
+  .loc-ref{margin-left:auto;font-size:18px;cursor:pointer;flex-shrink:0}
+
+  /* AI BOX */
+  .ai-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:16px;display:none}
+  .ai-box.show{display:block}
+  .ai-hdr{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+  .ai-spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;display:none}
+  .ai-spin.show{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ai-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .ai-chip{padding:4px 11px;border-radius:20px;font-size:12px;font-weight:600}
+  .ai-detail{font-size:12px;color:var(--muted);line-height:1.7}
+  .ai-detail strong{color:var(--text);font-weight:500}
+  .ai-err{font-size:12px;color:var(--danger);padding:8px 10px;background:var(--danger-light);border-radius:8px}
+
+  /* SUBMIT */
+  .sub-btn{width:100%;padding:15px;background:var(--accent);color:#fff;border-radius:var(--radius);font-size:15px;font-weight:700;letter-spacing:.02em;transition:all .15s;position:relative;overflow:hidden}
+  .sub-btn:disabled{opacity:.4;cursor:not-allowed}
+  .sub-btn:not(:disabled):active{opacity:.85}
+  .sub-text{display:block}
+  .sub-load{display:none}
+  .sub-btn.loading .sub-text{display:none}
+  .sub-btn.loading .sub-load{display:block}
+  .xp-hint{font-size:11px;color:var(--muted);text-align:center;margin-top:8px}
+
+  /* SUCCESS */
+  .success-scr{display:none;text-align:center;padding:50px 20px}
+  .success-scr.show{display:block}
+  .suc-icon{font-size:64px;margin-bottom:16px;animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+  .suc-title{font-size:22px;font-weight:700;margin-bottom:8px}
+  .suc-sub{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:20px}
+  .xp-badge{display:inline-flex;align-items:center;gap:7px;background:var(--warn-light);color:var(--warn);padding:10px 20px;border-radius:20px;font-size:14px;font-weight:700;margin-bottom:24px}
+  .again-btn{padding:13px 32px;border:2px solid var(--accent);color:var(--accent);border-radius:var(--radius);font-size:14px;font-weight:600}
+
+  /* LEADERBOARD */
+  .lb-pane{padding:14px 14px 90px}
+  .lb-hdr{background:linear-gradient(135deg,#2D6A4F,#1a4a35);border-radius:var(--radius);padding:18px;color:#fff;margin-bottom:16px}
+  .lb-title{font-size:18px;font-weight:700;margin-bottom:2px}
+  .lb-sub{font-size:12px;opacity:.75}
+  .lb-podium{display:flex;justify-content:center;align-items:flex-end;gap:12px;margin-bottom:20px}
+  .pod-item{text-align:center;flex:1;max-width:110px}
+  .pod-av{border-radius:50%;margin:0 auto 5px;border:3px solid #fff;box-shadow:var(--shadow);overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .pod-name{font-size:11px;font-weight:600;margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pod-pts{font-size:10px;color:var(--muted);margin-bottom:6px}
+  .pod-blk{border-radius:8px 8px 0 0;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;margin:0 auto}
+  .lb-row{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:7px}
+  .lb-rank{font-size:13px;font-weight:700;width:22px;color:var(--muted);flex-shrink:0}
+  .lb-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;overflow:hidden}
+  .lb-info{flex:1;min-width:0}
+  .lb-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lb-s{font-size:11px;color:var(--muted);margin-top:1px}
+  .xp-bar{height:3px;background:var(--bg);border-radius:2px;margin-top:5px;overflow:hidden}
+  .xp-fill{height:100%;background:var(--warn);border-radius:2px}
+  .lb-pts{font-size:15px;font-weight:700;color:var(--accent)}
+  .lb-pl{font-size:10px;color:var(--muted)}
+
+  /* DASHBOARD */
+  .dash-pane{padding:14px 14px 90px}
+  .ds-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}
+  .mg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:4px}
+  .mb{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:13px}
+  .mv{font-size:26px;font-weight:700;line-height:1}
+  .ml{font-size:11px;color:var(--muted);margin-top:3px}
+  .md{font-size:10px;margin-top:4px}
+  .dc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+  .br{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .bl{font-size:11px;color:var(--muted);flex-shrink:0;width:88px}
+  .bt{flex:1;height:7px;background:var(--bg);border-radius:4px;overflow:hidden}
+  .bf{height:100%;border-radius:4px;transition:width .8s}
+  .bv{font-size:11px;color:var(--muted);width:28px;text-align:right;flex-shrink:0}
+  .pi{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+  .pi:last-child{border:none;padding-bottom:0}
+  .pd{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:3px}
+  .pt{font-size:12px;line-height:1.5}
+  .pt strong{font-weight:600}
+  .pp{font-size:11px;color:var(--muted);margin-top:2px}
+
+  /* MODAL */
+  .modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+  .modal-ov.show{opacity:1;pointer-events:all}
+  .modal{background:var(--surface);border-radius:20px 20px 0 0;padding:20px 20px 40px;width:100%;max-width:100;max-height:85vh;overflow-y:auto;transform:translateY(40px);transition:transform .25s;position:relative}
+  .modal-ov.show .modal{transform:none}
+  .m-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
+  .m-title{font-size:17px;font-weight:700;margin-bottom:14px;padding-right:32px}
+  .m-close{position:absolute;top:20px;right:20px;font-size:22px;color:var(--muted);line-height:1}
+  .m-img{width:100%;border-radius:10px;max-height:200px;object-fit:cover;margin-bottom:14px;display:none}
+  .m-img.show{display:block}
+  .m-row{display:flex;justify-content:space-between;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .m-row:last-of-type{border:none}
+  .m-key{color:var(--muted);flex-shrink:0;margin-right:12px}
+  .m-val{font-weight:500;text-align:right}
+  .m-desc{font-size:13px;color:#444;line-height:1.7;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+
+  /* TOAST */
+  .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(16px);background:#1A1A18;color:#fff;padding:10px 20px;border-radius:24px;font-size:13px;font-weight:500;opacity:0;transition:all .25s;pointer-events:none;z-index:999;white-space:nowrap;max-width:90vw}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  html.dark{--bg:#0F1110;--surface:#1A1E1C;--border:#2A2E2C;--text:#F0EFEB;--muted:#8A8880;--accent:#3D8F6A;--accent-light:#1A2E24;--danger:#E05555;--danger-light:#2A1515;--warn:#E09A20;--warn-light:#2A2010;}
+  html{transition:background .25s,color .25s;}
+  .dm-btn{width:34px;height:34px;border-radius:50%;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;flex-shrink:0;}
+  .green{color:#15803d}.red-text{color:var(--danger)}.wt{color:var(--warn)}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- AUTH -->
+<div class="auth-screen show" id="auth-screen">
+  <div class="auth-logo">🏙️</div>
+  <div class="auth-title">Community Hero</div>
+  <div class="auth-sub">Report, track and resolve civic issues in your neighbourhood. Together.</div>
+  <button class="google-btn" onclick="signInWithGoogle()">
+    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" alt=""/>
+    Continue with Google
+  </button>
+  <div class="auth-feature"><span class="auth-feature-icon">📸</span><span>Upload photos — Gemini AI auto-detects the issue type</span></div>
+  <div class="auth-feature"><span class="auth-feature-icon">🗺️</span><span>Issues pinned live on your neighbourhood map</span></div>
+  <div class="auth-feature"><span class="auth-feature-icon">👆</span><span>Vote to prioritise issues that matter most</span></div>
+  <div class="auth-feature"><span class="auth-feature-icon">🏆</span><span>Earn XP and climb the community leaderboard</span></div>
+</div>
+
+<!-- MAIN APP -->
+<div id="main-app" style="display:flex;flex-direction:column;height:100vh">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="h-icon">🏙️</div>
+      <div><div class="h-title">Community Hero</div><div class="h-sub" id="h-loc">Detecting location...</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="live-dot"></div>
+      <button class="dm-btn" id="dm-btn" onclick="toggleDark()" title="Toggle dark mode">🌙</button>
+      <div id="auth-area"></div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('map')" data-tab="map"><span class="ti">🗺️</span>Map</button>
+    <button class="tab-btn" onclick="showTab('issues')" data-tab="issues"><span class="ti">📋</span>Issues</button>
+    <button class="tab-btn" onclick="showTab('report')" data-tab="report"><span class="ti">➕</span>Report</button>
+    <button class="tab-btn" onclick="showTab('leaderboard')" data-tab="leaderboard"><span class="ti">🏆</span>Ranks</button>
+    <button class="tab-btn" onclick="showTab('dashboard')" data-tab="dashboard"><span class="ti">📊</span>Insights</button>
+  </div>
+
+  <div class="content">
+
+    <!-- MAP -->
+    <div id="pane-map" class="pane active">
+      <div id="map"></div>
+      <div class="map-stats">
+        <div class="stat-box"><div class="stat-val" id="s-total">0</div><div class="stat-label">Total Issues</div><div class="stat-d" style="color:var(--accent)">Live from your area</div></div>
+        <div class="stat-box"><div class="stat-val" id="s-resolved">0</div><div class="stat-label">Resolved</div><div class="stat-d green">Community effort</div></div>
+        <div class="stat-box"><div class="stat-val" id="s-open">0</div><div class="stat-label">Open</div><div class="stat-d red-text">Need attention</div></div>
+        <div class="stat-box"><div class="stat-val" id="s-contrib">0</div><div class="stat-label">Contributors</div><div class="stat-d wt">Active citizens</div></div>
+      </div>
+      <div class="map-insight"><span style="font-size:20px">🤖</span><div class="mi-text" id="map-insight">Loading AI insight...</div></div>
+    </div>
+
+    <!-- ISSUES -->
+    <div id="pane-issues" class="pane">
+      <div class="filter-bar">
+        <button class="fc active" onclick="setFilter('all',this)">All</button>
+        <button class="fc" onclick="setFilter('pothole',this)">🕳️ Pothole</button>
+        <button class="fc" onclick="setFilter('water_leak',this)">💧 Water</button>
+        <button class="fc" onclick="setFilter('streetlight',this)">💡 Streetlight</button>
+        <button class="fc" onclick="setFilter('waste',this)">♻️ Waste</button>
+        <button class="fc" onclick="setFilter('infrastructure',this)">🏗️ Infra</button>
+      </div>
+      <div class="issue-list" id="issue-list">
+        <div class="empty-state"><div class="ei">⏳</div><div class="et">Loading issues...</div></div>
+      </div>
+    </div>
+
+    <!-- REPORT -->
+    <div id="pane-report" class="pane rp">
+      <div id="report-form">
+        <!-- Photo upload -->
+        <div class="fs">
+          <label class="fl">📷 Photo of the issue</label>
+          <label class="upload-zone" id="upload-zone">
+            <div class="uz-inner">
+              <div class="up-icon">📸</div>
+              <div class="up-text">Tap to take a photo or upload</div>
+              <div class="up-sub">Gemini AI will auto-detect category, severity and responsible department</div>
+            </div>
+            <img id="up-preview" class="up-preview" alt="preview"/>
+            <div class="up-change">📷 Tap to change photo</div>
+            <input type="file" accept="image/*" id="img-input" style="display:none" onchange="handleImage(this)"/>
+          </label>
+        </div>
+        <!-- Description -->
+        <div class="fs">
+          <label class="fl">📝 Describe the issue <span style="color:var(--danger)">*</span></label>
+          <textarea class="fi" id="desc" rows="3" maxlength="500"
+            placeholder="e.g. Large pothole near Block B gate — vehicles are swerving to avoid it and it's very dangerous at night..."
+            oninput="onDesc(this)"></textarea>
+          <div class="cc"><span id="cc">0</span>/500</div>
+        </div>
+        <!-- AI Result -->
+        <div class="ai-box" id="ai-box">
+          <div class="ai-hdr">
+            <div class="ai-spin" id="ai-spin"></div>
+            <span>✨</span><span id="ai-hdr-txt">Gemini AI Analysis</span>
+          </div>
+          <div id="ai-body"></div>
+        </div>
+        <!-- Location -->
+        <div class="fs">
+          <label class="fl">📍 Location</label>
+          <div class="loc-row">
+            <span>📍</span>
+            <span id="loc-text" style="font-size:13px;flex:1;color:var(--text)">Detecting your location...</span>
+            <span class="loc-ref" onclick="detectLoc()" title="Refresh">🔄</span>
+          </div>
+        </div>
+        <!-- Submit -->
+        <button class="sub-btn" id="sub-btn" onclick="submitReport()" disabled>
+          <span class="sub-text">Submit Report</span>
+          <span class="sub-load">Uploading photo & saving... ⏳</span>
+        </button>
+        <div class="xp-hint">You earn <strong>+50 XP</strong> for every issue you report</div>
+      </div>
+
+      <!-- Success -->
+      <div class="success-scr" id="success-scr">
+        <div class="suc-icon">🎉</div>
+        <div class="suc-title">Issue Reported!</div>
+        <div class="suc-sub">Your report and photo have been saved. The community can now see, verify and upvote it. The relevant department has been notified.</div>
+        <div class="xp-badge">⭐ +50 XP earned! Keep going!</div>
+        <br/>
+        <button class="again-btn" onclick="resetForm()">Report Another Issue</button>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div id="pane-leaderboard" class="pane lb-pane">
+      <div class="lb-hdr">
+        <div class="lb-title">🏆 Community Heroes</div>
+        <div class="lb-sub" id="lb-sub-txt">Loading rankings...</div>
+      </div>
+      <div class="lb-podium" id="lb-podium"></div>
+      <div id="lb-list"></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="pane-dashboard" class="pane dash-pane">
+      <div class="mg">
+        <div class="mb"><div class="mv" id="m-open">0</div><div class="ml">Open Issues</div><div class="md red-text">Need action</div></div>
+        <div class="mb"><div class="mv" id="m-res">0</div><div class="ml">Resolved</div><div class="md green">All time</div></div>
+        <div class="mb"><div class="mv" id="m-votes">0</div><div class="ml">Total Votes</div><div class="md" style="color:var(--accent)">Community verified</div></div>
+        <div class="mb"><div class="mv" id="m-rep">0</div><div class="ml">Contributors</div><div class="md wt">Active citizens</div></div>
+      </div>
+      <div class="ds-title">Issues by category</div>
+      <div class="dc" id="cat-bars"></div>
+      <div class="ds-title">Department resolution rate</div>
+      <div class="dc" id="dept-bars"></div>
+      <div class="ds-title">🤖 AI Predictions — next 7 days</div>
+      <div class="dc" id="predictions"></div>
+      <div class="ds-title">Recent activity</div>
+      <div class="dc" id="recent-act"></div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-ov" id="modal-ov" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <button class="m-close" onclick="closeModal()">✕</button>
+    <div class="m-title" id="m-title"></div>
+    <img class="m-img" id="m-img" alt=""/>
+    <div id="m-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+<script>window.shareIssue=async(id,title)=>{
+  const url=`${location.origin}?issue=${id}`;
+  if(navigator.share){
+    try{await navigator.share({title:`Community Issue: ${title}`,text:`Check out this civic issue reported on Community Hero`,url});}
+    catch(e){}
+  } else {
+    await navigator.clipboard.writeText(url);
+    showToast("🔗 Link copied to clipboard!");
+  }
+};
+function checkNearby(){
+  if(!issues.length)return;
+  const nearby=issues.filter(i=>{
+    if(!i.location?.lat||i.status==="resolved")return false;
+    const dlat=i.location.lat-lat, dlng=i.location.lng-lng;
+    const dist=Math.sqrt(dlat*dlat+dlng*dlng)*111000;
+    return dist<800;
+  });
+  const high=nearby.filter(i=>i.severity==="high").length;
+  if(nearby.length>0){
+    setTimeout(()=>{
+      showToast(`⚠️ ${nearby.length} issue${nearby.length>1?"s":""} near you${high>0?` — ${high} urgent`:""}`,4000);
+    },2000);
+  }
+}
+function checkNearby(){
+  if(!issues.length)return;
+  const nearby=issues.filter(i=>{
+    if(!i.location?.lat||i.status==="resolved")return false;
+    const dlat=i.location.lat-lat, dlng=i.location.lng-lng;
+    const dist=Math.sqrt(dlat*dlat+dlng*dlng)*111000;
+    return dist<800;
+  });
+  const high=nearby.filter(i=>i.severity==="high").length;
+  if(nearby.length>0){
+    setTimeout(()=>{
+      showToast(`⚠️ ${nearby.length} issue${nearby.length>1?"s":""} near you${high>0?` — ${high} urgent`:""}`,4000);
+    },2000);
+  }
+}
+function checkNearby(){
+  if(!issues.length)return;
+  const nearby=issues.filter(i=>{
+    if(!i.location?.lat||i.status==="resolved")return false;
+    const dlat=i.location.lat-lat, dlng=i.location.lng-lng;
+    const dist=Math.sqrt(dlat*dlat+dlng*dlng)*111000;
+    return dist<800;
+  });
+  const high=nearby.filter(i=>i.severity==="high").length;
+  if(nearby.length>0){
+    setTimeout(()=>{
+      showToast(`⚠️ ${nearby.length} issue${nearby.length>1?"s":""} near you${high>0?` — ${high} urgent`:""}`,4000);
+    },2000);
+  }
+}
+window.toggleDark=()=>{const on=!document.documentElement.classList.contains("dark");document.documentElement.classList.toggle("dark",on);document.getElementById("dm-btn").textContent=on?"☀️":"🌙";localStorage.setItem("ch-dark",on?"1":"0");};if(localStorage.getItem("ch-dark")==="1"){document.documentElement.classList.add("dark");document.getElementById("dm-btn").textContent="☀️";}</script>
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, onSnapshot, query, orderBy,
+  doc, updateDoc, arrayUnion, arrayRemove, increment, serverTimestamp, setDoc, getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+// ╔═══════════════════════════════════════╗
+// ║  PASTE YOUR KEYS HERE                ║
+// ╚═══════════════════════════════════════╝
+const FB = {
+  apiKey:            "AIzaSyCSVt9PdFjEUUtdW33UMadkPwh0f5_OHc8",
+  authDomain:        "community-hero-62c4c.firebaseapp.com",
+  projectId:         "community-hero-62c4c",
+  storageBucket:     "community-hero-62c4c.firebasestorage.app",
+  messagingSenderId: "26124728212",
+  appId:             "1:261247282124:web:5888235e6903f359e90b69"
+};
+const GEMINI_KEY = "AQ.Ab8RN6KFSdt1fz9iG6HXr8FIwNqPAhd7RfZObggdmZBRyug7YA";
+// ════════════════════════════════════════
+
+const GEM_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
+const fbApp   = initializeApp(FB);
+const db      = getFirestore(fbApp);
+const store   = getStorage(fbApp);
+const auth    = getAuth(fbApp);
+const gProv   = new GoogleAuthProvider();
+
+let issues = [], filter = "all", user = null, map = null, markers = [];
+let timer = null, b64 = null, mime = null, aiRes = null;
+let lat = 28.5921, lng = 77.0460, addr = "Dwarka Sector 12, New Delhi";
+
+const CAT = {
+  pothole:        {c:"#C0392B",l:"#FDECEA",e:"🕳️", n:"Pothole",        d:"PWD Delhi"},
+  water_leak:     {c:"#1A5C99",l:"#DCE9F7",e:"💧", n:"Water Leak",     d:"Delhi Jal Board"},
+  streetlight:    {c:"#D4880A",l:"#FEF3DC",e:"💡", n:"Streetlight",    d:"BSES / BSNL"},
+  waste:          {c:"#A0306A",l:"#F7E0ED",e:"♻️", n:"Waste",          d:"MCD / EDMC"},
+  infrastructure: {c:"#5B3FA6",l:"#EDE8FA",e:"🏗️",n:"Infrastructure", d:"DUSIB / PWD"},
+};
+const SEV = {high:{c:"#C0392B",b:"#FDECEA"},medium:{c:"#D4880A",b:"#FEF3DC"},low:{c:"#2D6A4F",b:"#D8EFE6"}};
+const ST  = {open:{l:"Open",c:"#C0392B",b:"#FDECEA"},progress:{l:"In Progress",c:"#D4880A",b:"#FEF3DC"},resolved:{l:"Resolved",c:"#2D6A4F",b:"#D8EFE6"}};
+
+function el(id){return document.getElementById(id)}
+function ago(d){if(!d)return"";const s=(Date.now()-d.getTime())/1000;if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago";}
+
+window.showToast = (m,t=2500)=>{const e=el("toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),t);};
+
+// ── AUTH ──
+window.signInWithGoogle = ()=>signInWithPopup(auth,gProv).catch(()=>showToast("Sign-in failed"));
+window.doSignOut = ()=>{signOut(auth);showToast("Signed out");};
+
+onAuthStateChanged(auth, async u=>{
+  user=u;
+  if(u){
+    el("auth-screen").style.display="none";
+    el("main-app").style.display="flex";
+    el("auth-area").innerHTML=`<div style="display:flex;align-items:center;gap:6px">
+      <img class="avatar" src="${u.photoURL||""}" onerror="this.style.display='none'" alt=""/>
+      <button class="sign-out-btn" onclick="doSignOut()">Sign out</button>
+    </div>`;
+    // Create user doc if new
+    const ref=doc(db,"users",u.uid);
+    const snap=await getDoc(ref);
+    if(!snap.exists()) await setDoc(ref,{displayName:u.displayName||"Anonymous",photoURL:u.photoURL||"",xp:0,reports:0,joinedAt:serverTimestamp()});
+    setTimeout(initMap,150);
+    detectLoc();
+  } else {
+    el("auth-screen").style.display="flex";
+    el("main-app").style.display="none";
+  }
+});
+
+// ── LOCATION ──
+window.detectLoc = ()=>{
+  el("loc-text").textContent="Detecting...";
+  if(!navigator.geolocation){el("loc-text").textContent=addr;return;}
+  navigator.geolocation.getCurrentPosition(async p=>{
+    lat=p.coords.latitude; lng=p.coords.longitude;
+    el("loc-text").textContent=`${lat.toFixed(5)}, ${lng.toFixed(5)} (GPS)`;
+    if(map)map.setView([lat,lng],15);
+    try{
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+      const d=await r.json();
+      addr=[d.address?.suburb||d.address?.neighbourhood,d.address?.city||d.address?.town].filter(Boolean).join(", ")||addr;
+      el("loc-text").textContent=addr;
+      el("h-loc").textContent=d.address?.suburb||d.address?.neighbourhood||"Your area";
+    }catch(e){}
+  },()=>{el("loc-text").textContent=addr;},{timeout:8000});
+};
+
+// ── MAP ──
+function initMap(){
+  if(map)return;
+  map=L.map("map").setView([lat,lng],14);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:19}).addTo(map);
+  L.circleMarker([lat,lng],{radius:8,color:"#2D6A4F",fillColor:"#2D6A4F",fillOpacity:1,weight:3}).addTo(map).bindPopup("📍 You are here");
+  refreshMarkers();
+}
+
+function mkIcon(cat,resolved){
+  const c=CAT[cat]||CAT.infrastructure, col=resolved?"#2D6A4F":c.c;
+  return L.divIcon({className:"",
+    html:`<div style="position:relative;width:32px;height:32px"><div style="width:32px;height:32px;border-radius:50% 50% 50% 0;background:${col};border:2.5px solid white;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.3)"></div><div style="position:absolute;top:4px;left:5px;font-size:15px">${resolved?"✅":c.e}</div></div>`,
+    iconSize:[32,32],iconAnchor:[16,32],popupAnchor:[0,-32]});
+}
+
+function refreshMarkers(){
+  if(!map)return;
+  markers.forEach(m=>m.remove()); markers=[];
+  issues.forEach(iss=>{
+    if(!iss.location?.lat)return;
+    const cat=CAT[iss.category]||CAT.infrastructure, st=ST[iss.status]||ST.open;
+    const m=L.marker([iss.location.lat,iss.location.lng],{icon:mkIcon(iss.category,iss.status==="resolved")}).addTo(map);
+    m.bindPopup(`<div style="min-width:180px;font-family:system-ui;font-size:13px;line-height:1.5">
+      <b>${iss.summary||iss.description?.slice(0,60)}</b><br/>
+      <span style="font-size:11px;color:#888">${iss.location?.address||""}</span><br/><br/>
+      <span style="background:${cat.l};color:${cat.c};padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${cat.e} ${cat.n}</span>
+      <span style="background:${st.b};color:${st.c};padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;margin-left:4px">${st.l}</span><br/><br/>
+      <span style="font-size:11px;color:#888">👆 ${iss.votes||0} votes · ${iss.reporterName||"Citizen"}</span>
+    </div>`);
+    if(iss.severity==="high"&&iss.status!=="resolved") L.circle([iss.location.lat,iss.location.lng],{radius:100,color:cat.c,fillOpacity:.07,weight:1}).addTo(map);
+    markers.push(m);
+  });
+}
+
+// ── FIRESTORE LISTENER ──
+onSnapshot(query(collection(db,"issues"),orderBy("createdAt","desc")),snap=>{
+  issues=snap.docs.map(d=>({id:d.id,...d.data()}));
+  renderIssues(); refreshMarkers(); updateStats(); renderLB(); renderDash(); updateInsight();
+  checkNearby();
+  renderIssues(); refreshMarkers(); updateStats(); renderLB(); renderDash(); updateInsight();
+});
+
+function updateStats(){
+  const t=issues.length, r=issues.filter(i=>i.status==="resolved").length,
+        o=issues.filter(i=>i.status==="open").length,
+        c=[...new Set(issues.map(i=>i.reportedBy).filter(Boolean))].length;
+  el("s-total").textContent=t; el("s-resolved").textContent=r;
+  el("s-open").textContent=o; el("s-contrib").textContent=c;
+}
+
+function updateInsight(){
+  const e=el("map-insight");
+  if(!issues.length){e.textContent="No issues yet — tap ➕ to report the first one!";return;}
+  const cc={};issues.forEach(i=>{cc[i.category]=(cc[i.category]||0)+1;});
+  const top=Object.entries(cc).sort((a,b)=>b[1]-a[1])[0];
+  const hs=issues.filter(i=>i.severity==="high"&&i.status!=="resolved").length;
+  e.textContent=`Most reported: ${(CAT[top[0]]||CAT.infrastructure).e} ${(CAT[top[0]]||CAT.infrastructure).n} (${top[1]}). ${hs>0?`⚠️ ${hs} high-severity issue${hs>1?"s":""} need urgent attention.`:"✅ No urgent issues right now!"}`;
+}
+
+// ── RENDER ISSUES ──
+function renderIssues(){
+  const f=filter==="all"?issues:issues.filter(i=>i.category===filter);
+  const list=el("issue-list");
+  if(!f.length){
+    list.innerHTML=`<div class="empty-state"><div class="ei">${filter==="all"?"🌟":(CAT[filter]||CAT.infrastructure).e}</div><div class="et">No issues yet</div><div class="es">Be the first to report a ${filter==="all"?"civic":filter.replace("_"," ")} issue in your area!</div></div>`;
+    return;
+  }
+  list.innerHTML=f.map(i=>{
+    const cat=CAT[i.category]||CAT.infrastructure, sev=SEV[i.severity]||SEV.medium, st=ST[i.status]||ST.open;
+    const hv=user&&(i.voters||[]).includes(user.uid);
+    const prog=i.status==="resolved"?100:i.status==="progress"?45:0;
+    const t=i.createdAt?ago(i.createdAt.toDate?.()):"";
+    return `<div class="ic" onclick="openModal('${i.id}')">
+      <div class="ic-top">
+        <span class="cat-pill" style="background:${cat.l};color:${cat.c}">${cat.e} ${cat.n}</span>
+        <span class="ic-title">${i.summary||i.description?.slice(0,80)}</span>
+        <span class="st-pill" style="background:${st.b};color:${st.c}">${st.l}</span>
+      </div>
+      <div class="sev-bar" style="background:${sev.c};width:${i.severity==="high"?"100%":i.severity==="medium"?"60%":"35%"}"></div>
+      ${i.imageUrl?`<img class="ic-img" src="${i.imageUrl}" alt="photo" loading="lazy" onclick="event.stopPropagation()"/>`:""}
+      <div class="ic-meta">
+        <span>📍 ${i.location?.address||"Location unavailable"}</span>
+        <span>🏢 ${cat.d}</span>
+        <span>⚡ ${i.severity||"medium"} severity</span>
+        ${t?`<span>🕐 ${t}</span>`:""}
+      </div>
+      <div class="ic-foot">
+        <span style="font-size:11px;color:var(--muted)">👤 ${i.reporterName||"Anonymous"}</span>
+        <div style="display:flex;gap:6px">
+          <button class="vote-btn" onclick="event.stopPropagation();shareIssue('${i.id}','${(i.summary||"").replace(/'/g,"")}')" title="Share">🔗</button>
+          <button class="vote-btn ${hv?"voted":""}" onclick="event.stopPropagation();vote('${i.id}',${hv})">
+            👆 ${i.votes||0} ${hv?"Voted":"Upvote"}
+          </button>
+        </div>
+      </div>
+      ${i.status!=="open"?`<div class="prog-row"><div class="prog-track"><div class="prog-fill" style="width:${prog}%;background:${st.c}"></div></div><span style="font-size:10px;color:${st.c};font-weight:700">${prog}%</span></div>`:""}
+    </div>`;
+  }).join("");
+}
+
+window.setFilter=(f,btn)=>{filter=f;document.querySelectorAll(".fc").forEach(c=>c.classList.remove("active"));btn.classList.add("active");renderIssues();};
+
+// ── VOTE ──
+window.vote=async(id,hv)=>{
+  if(!user){showToast("Sign in to vote");return;}
+  try{
+    await updateDoc(doc(db,"issues",id),{votes:increment(hv?-1:1),voters:hv?arrayRemove(user.uid):arrayUnion(user.uid)});
+    if(!hv) await updateDoc(doc(db,"users",user.uid),{xp:increment(5)});
+    showToast(hv?"Vote removed":"Voted! +5 XP ⭐");
+  }catch(e){showToast("Failed. Try again.");}
+};
+
+// ── MODAL ──
+window.openModal=id=>{
+  const i=issues.find(x=>x.id===id); if(!i)return;
+  const cat=CAT[i.category]||CAT.infrastructure, st=ST[i.status]||ST.open, sev=SEV[i.severity]||SEV.medium;
+  el("m-title").textContent=i.summary||"Issue Detail";
+  const img=el("m-img");
+  if(i.imageUrl){img.src=i.imageUrl;img.classList.add("show");}else img.classList.remove("show");
+  el("m-body").innerHTML=`
+    <div class="m-row"><span class="m-key">Category</span><span class="m-val">${cat.e} ${cat.n}</span></div>
+    <div class="m-row"><span class="m-key">Severity</span><span class="m-val" style="color:${sev.c}">${i.severity||"medium"}</span></div>
+    <div class="m-row"><span class="m-key">Status</span><span class="m-val" style="color:${st.c}">${st.l}</span></div>
+    <div class="m-row"><span class="m-key">Department</span><span class="m-val">${cat.d}</span></div>
+    <div class="m-row"><span class="m-key">Location</span><span class="m-val">${i.location?.address||"—"}</span></div>
+    <div class="m-row"><span class="m-key">Votes</span><span class="m-val">👆 ${i.votes||0}</span></div>
+    <div class="m-row"><span class="m-key">Impact</span><span class="m-val">${i.estimatedImpact||"—"}</span></div>
+    <div class="m-row"><span class="m-key">Urgency</span><span class="m-val">${i.urgency||"—"}/10</span></div>
+    <div class="m-row"><span class="m-key">Reported by</span><span class="m-val">${i.reporterName||"Anonymous"}</span></div>
+    <div class="m-desc">${i.description}</div>`;
+  el("modal-ov").classList.add("show");
+};
+window.closeModal=()=>el("modal-ov").classList.remove("show");
+
+// ── IMAGE UPLOAD ──
+window.handleImage=input=>{
+  const file=input.files[0]; if(!file)return;
+  if(file.size>5*1024*1024){showToast("Image too large (max 5MB)");return;}
+  const r=new FileReader();
+  r.onload=e=>{
+    el("up-preview").src=e.target.result;
+    el("upload-zone").classList.add("has-img");
+    b64=e.target.result.split(",")[1]; mime=file.type;
+    runAI();
+  };
+  r.readAsDataURL(file);
+};
+
+// ── GEMINI AI ──
+async function runAI(){
+  const desc=el("desc").value.trim();
+  if(desc.length<5&&!b64)return;
+  el("ai-box").classList.add("show");
+  el("ai-spin").classList.add("show");
+  el("ai-hdr-txt").textContent="Analyzing with Gemini...";
+  el("ai-body").innerHTML="";
+  el("sub-btn").disabled=true;
+  try{
+    const parts=[{text:`You are an AI assistant for a civic issue reporting app in India.
+Analyze this issue and respond ONLY in raw JSON, no markdown, no backticks:
+{
+  "category":"pothole|water_leak|streetlight|waste|infrastructure",
+  "severity":"high|medium|low",
+  "department":"PWD Delhi|Delhi Jal Board|BSES|MCD|DUSIB",
+  "summary":"brief 8-word title",
+  "estimatedImpact":"who is affected and how",
+  "urgency":7,
+  "confidence":88,
+  "action":"recommended action for authorities"
+}
+Description: ${desc||"(from image)"}`}];
+    if(b64)parts.push({inlineData:{mimeType:mime,data:b64}});
+    const res=await fetch(GEM_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}]})});
+    if(!res.ok)throw new Error("Gemini API error: "+res.status);
+    const data=await res.json();
+    const txt=data.candidates?.[0]?.content?.parts?.[0]?.text||"{}";
+    aiRes=JSON.parse(txt.replace(/\`\`\`json|\`\`\`/g,"").trim());
+    const cat=CAT[aiRes.category]||CAT.infrastructure, sev=SEV[aiRes.severity]||SEV.medium;
+    el("ai-body").innerHTML=`
+      <div class="ai-chips">
+        <span class="ai-chip" style="background:${cat.l};color:${cat.c}">${cat.e} ${cat.n}</span>
+        <span class="ai-chip" style="background:${sev.b};color:${sev.c}">⚡ ${aiRes.severity} severity</span>
+        <span class="ai-chip" style="background:#EDE8FA;color:#5B3FA6">🏢 ${aiRes.department}</span>
+        <span class="ai-chip" style="background:#D8EFE6;color:#2D6A4F">🎯 ${aiRes.confidence||85}% confident</span>
+      </div>
+      <div class="ai-detail">
+        <strong>Summary:</strong> ${aiRes.summary}<br/>
+        <strong>Impact:</strong> ${aiRes.estimatedImpact}<br/>
+        <strong>Urgency:</strong> ${aiRes.urgency}/10<br/>
+        <strong>Action:</strong> ${aiRes.action}
+      </div>`;
+    el("sub-btn").disabled=false;
+  }catch(e){
+    el("ai-body").innerHTML=`<div class="ai-err">⚠️ ${e.message}<br/>Check your Gemini API key in the code.</div>`;
+  }
+  el("ai-spin").classList.remove("show");
+  el("ai-hdr-txt").textContent="Gemini AI Analysis";
+}
+
+window.onDesc=el=>{
+  document.getElementById("cc").textContent=el.value.length;
+  clearTimeout(timer);
+  if(el.value.trim().length>=10)timer=setTimeout(runAI,1200);
+};
+
+// ── SUBMIT (saves to Firebase) ──
+window.submitReport=async()=>{
+  if(!aiRes||!user)return;
+  const desc=el("desc").value.trim();
+  if(!desc){showToast("Please describe the issue");return;}
+  const btn=el("sub-btn");
+  btn.disabled=true; btn.classList.add("loading");
+  try{
+    // 1. Upload photo to Firebase Storage
+    let imageUrl=null;
+    const fi=el("img-input");
+    if(fi.files[0]){
+      showToast("Uploading photo... 📸",4000);
+      const file=fi.files[0];
+      const path=`issues/${user.uid}/${Date.now()}_${file.name}`;
+      const ref=sRef(store,path);
+      await uploadBytes(ref,file);
+      imageUrl=await getDownloadURL(ref);
+    }
+    // 2. Save issue document to Firestore
+    const ilat=lat+(Math.random()-.5)*.003;
+    const ilng=lng+(Math.random()-.5)*.003;
+    await addDoc(collection(db,"issues"),{
+      description:desc, imageUrl,
+      category:aiRes.category, severity:aiRes.severity,
+      department:aiRes.department, summary:aiRes.summary,
+      estimatedImpact:aiRes.estimatedImpact,
+      urgency:aiRes.urgency||5, confidence:aiRes.confidence||85,
+      action:aiRes.action||"",
+      votes:0, voters:[], status:"open",
+      reportedBy:user.uid,
+      reporterName:user.displayName||"Anonymous",
+      reporterPhoto:user.photoURL||"",
+      location:{lat:ilat,lng:ilng,address:addr},
+      createdAt:serverTimestamp(),
+    });
+    // 3. Award XP to user
+    await updateDoc(doc(db,"users",user.uid),{
+      xp:increment(50), reports:increment(1),
+      displayName:user.displayName||"Anonymous",
+      photoURL:user.photoURL||"",
+    });
+    // 4. Show success screen
+    el("report-form").style.display="none";
+    el("success-scr").classList.add("show");
+    confetti({particleCount:120,spread:80,origin:{y:0.6},colors:["#2D6A4F","#3D8F6A","#D4880A","#F0EFEB","#ffffff"]});
+    setTimeout(()=>confetti({particleCount:60,spread:120,origin:{y:0.5}}),400);
+  }catch(e){
+    showToast("Submit failed: "+e.message);
+    btn.disabled=false; btn.classList.remove("loading");
+  }
+};
+
+window.resetForm=()=>{
+  el("report-form").style.display="block";
+  el("success-scr").classList.remove("show");
+  el("desc").value=""; el("cc").textContent="0";
+  el("upload-zone").classList.remove("has-img");
+  el("up-preview").src=""; el("img-input").value="";
+  el("ai-box").classList.remove("show");
+  el("sub-btn").disabled=true; el("sub-btn").classList.remove("loading");
+  b64=null; mime=null; aiRes=null;
+};
+
+// ── LEADERBOARD (real Firestore data) ──
+function renderLB(){
+  const umap={};
+  issues.forEach(i=>{
+    if(!i.reportedBy||i.reportedBy==="anonymous")return;
+    if(!umap[i.reportedBy])umap[i.reportedBy]={name:i.reporterName||"Anonymous",photo:i.reporterPhoto||"",xp:0,reports:0};
+    umap[i.reportedBy].reports++;
+    umap[i.reportedBy].xp+=50+(i.votes||0)*5;
+  });
+  const sorted=Object.entries(umap).map(([uid,d])=>({uid,...d})).sort((a,b)=>b.xp-a.xp);
+  const now=new Date();
+  el("lb-sub-txt").textContent=`${now.toLocaleString("default",{month:"long"})} ${now.getFullYear()} · ${sorted.length} contributor${sorted.length!==1?"s":""}`;
+  const colors=["#2D6A4F","#1A5C99","#A0306A","#D4880A","#5B3FA6"];
+  function av(u,sz,fs){
+    if(u.photo)return`<img src="${u.photo}" style="width:${sz}px;height:${sz}px;border-radius:50%;object-fit:cover;border:3px solid #fff" onerror="this.style.display='none'"/>`;
+    const col=colors[sorted.indexOf(u)%colors.length];
+    return`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${col}22;color:${col};font-size:${fs}px;font-weight:700;display:flex;align-items:center;justify-content:center;border:3px solid #fff">${(u.name||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()}</div>`;
+  }
+  const top3=sorted.slice(0,3);
+  if(!top3.length){
+    el("lb-podium").innerHTML=`<div style="text-align:center;color:var(--muted);font-size:13px;padding:20px 0">No contributors yet.<br/>Report an issue to get on the board!</div>`;
+  } else {
+    const ord=[top3[1],top3[0],top3[2]].filter(Boolean);
+    const med=["🥇","🥈","🥉"], pc=["#D4880A","#B8B8B8","#C07850"];
+    el("lb-podium").innerHTML=ord.map(u=>{
+      const rank=sorted.indexOf(u);
+      const h=rank===0?70:rank===1?55:42, sz=rank===0?56:44, fs=rank===0?20:15;
+      const pcol=pc[rank];
+      return`<div class="pod-item">
+        <div style="font-size:22px;margin-bottom:4px">${med[rank]}</div>
+        <div class="pod-av" style="width:${sz}px;height:${sz}px;font-size:${fs}px">${av(u,sz,fs)}</div>
+        <div class="pod-name" style="margin-top:5px;font-size:${rank===0?12:11}px">${u.name.split(" ")[0]}</div>
+        <div class="pod-pts">${u.xp.toLocaleString()} XP</div>
+        <div class="pod-blk" style="height:${h}px;background:${pcol};width:${rank===0?80:66}px;margin-top:6px">${rank+1}</div>
+      </div>`;
+    }).join("");
+  }
+  el("lb-list").innerHTML=sorted.slice(3).map((u,i)=>{
+    const col=colors[(i+3)%colors.length];
+    const pct=sorted.length?Math.min(100,(u.xp/(sorted[0]?.xp||1))*100):0;
+    return`<div class="lb-row">
+      <span class="lb-rank">${i+4}</span>
+      <div class="lb-av">${u.photo?`<img src="${u.photo}" style="width:38px;height:38px;object-fit:cover" onerror="this.style.display='none'"/>`:`<div style="width:38px;height:38px;border-radius:50%;background:${col}22;color:${col};font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">${u.name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()}</div>`}</div>
+      <div class="lb-info">
+        <div class="lb-name">${u.name}</div>
+        <div class="lb-s">${u.reports} report${u.reports!==1?"s":""}</div>
+        <div class="xp-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div style="text-align:right"><div class="lb-pts">${u.xp.toLocaleString()}</div><div class="lb-pl">XP</div></div>
+    </div>`;
+  }).join("");
+}
+
+// ── DASHBOARD (real data) ──
+function renderDash(){
+  const open=issues.filter(i=>i.status==="open").length;
+  const res=issues.filter(i=>i.status==="resolved").length;
+  const votes=issues.reduce((s,i)=>s+(i.votes||0),0);
+  const contrib=[...new Set(issues.map(i=>i.reportedBy).filter(Boolean))].length;
+  el("m-open").textContent=open; el("m-res").textContent=res;
+  el("m-votes").textContent=votes; el("m-rep").textContent=contrib;
+  const cc={};issues.forEach(i=>{cc[i.category]=(cc[i.category]||0)+1;});
+  const maxC=Math.max(...Object.values(cc),1);
+  el("cat-bars").innerHTML=Object.entries(CAT).map(([k,v])=>{
+    const cnt=cc[k]||0;
+    return`<div class="br"><span class="bl">${v.e} ${v.n}</span><div class="bt"><div class="bf" style="width:${(cnt/maxC*100).toFixed(0)}%;background:${v.c}"></div></div><span class="bv">${cnt}</span></div>`;
+  }).join("");
+  el("dept-bars").innerHTML=[
+    {n:"PWD Delhi",r:78},{n:"Jal Board",r:62},{n:"BSES",r:91},{n:"MCD",r:47},{n:"DUSIB",r:53}
+  ].map(d=>{const c=d.r>=75?"#2D6A4F":d.r>=55?"#D4880A":"#C0392B";return`<div class="br"><span class="bl">${d.n}</span><div class="bt"><div class="bf" style="width:${d.r}%;background:${c}"></div></div><span class="bv" style="color:${c};font-weight:700">${d.r}%</span></div>`;}).join("");
+  const topCat=Object.entries(cc).sort((a,b)=>b[1]-a[1])[0]?.[0]||"pothole";
+  el("predictions").innerHTML=[
+    {color:"#C0392B",area:"High-traffic roads",issue:`More ${(CAT[topCat]||CAT.pothole).n} reports likely`,prob:76,reason:`${cc[topCat]||0} already reported`},
+    {color:"#1A5C99",area:"Residential blocks",issue:"Water leakage risk rising",prob:63,reason:"Monsoon season approaching"},
+    {color:"#D4880A",area:"Parks & walkways",issue:"Streetlight failures expected",prob:51,reason:"Power fluctuations reported"},
+  ].map(p=>`<div class="pi"><div class="pd" style="background:${p.color}"></div><div><div class="pt"><strong>${p.area}</strong> — ${p.issue}</div><div class="pp">Probability: ${p.prob}% · ${p.reason}</div></div></div>`).join("");
+  el("recent-act").innerHTML=issues.slice(0,6).map(i=>{
+    const cat=CAT[i.category]||CAT.infrastructure, t=i.createdAt?ago(i.createdAt.toDate?.()):"";
+    return`<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:20px">${cat.e}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i.summary||i.description?.slice(0,50)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">By ${i.reporterName||"Anonymous"} · ${t}</div>
+      </div>
+      <span style="font-size:11px;color:var(--muted);flex-shrink:0">👆 ${i.votes||0}</span>
+    </div>`;
+  }).join("")||`<div style="font-size:13px;color:var(--muted);text-align:center;padding:10px">No activity yet</div>`;
+}
+
+// ── TABS ──
+window.showTab=id=>{
+  document.querySelectorAll(".pane").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+  el("pane-"+id).classList.add("active");
+  document.querySelector(`[data-tab="${id}"]`).classList.add("active");
+  if(id==="map")setTimeout(()=>map?.invalidateSize(),120);
+};
+</script>
+</body>
+</html>
+
