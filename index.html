@@ -243,9 +243,9 @@
   <div class="auth-logo">🏙️</div>
   <div class="auth-title">Community Hero</div>
   <div class="auth-sub">Report, track and resolve civic issues in your neighbourhood. Together.</div>
-  <button class="google-btn" onclick="signInWithGoogle()">
+  <button class="google-btn" id="google-sign-in-btn">
     <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" alt=""/>
-    Continue with Google
+
   </button>
   <div class="auth-feature"><span class="auth-feature-icon">📸</span><span>Upload photos — Gemini AI auto-detects the issue type</span></div>
   <div class="auth-feature"><span class="auth-feature-icon">🗺️</span><span>Issues pinned live on your neighbourhood map</span></div>
@@ -492,7 +492,7 @@ const FB = {
   messagingSenderId: "26124728212",
   appId:             "1:261247282124:web:5888235e6903f359e90b69"
 };
-const GEMINI_KEY = "AQ.Ab8RN6KFSdt1fz9iG6HXr8FIwNqPAhd7RfZObggdmZBRyug7YA";
+const GEMINI_KEY = "AQ.Ab8RN6LDrJp8UoXyu94cWtvHvpb7-nkdpmaoDGMVyHI2cgJGhg";
 // ════════════════════════════════════════
 
 const GEM_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
@@ -523,6 +523,10 @@ window.showToast = (m,t=2500)=>{const e=el("toast");e.textContent=m;e.classList.
 
 // ── AUTH ──
 window.signInWithGoogle = ()=>signInWithPopup(auth,gProv).catch(()=>showToast("Sign-in failed"));
+setTimeout(()=>{
+  const btn=document.getElementById("google-sign-in-btn");
+  if(btn)btn.onclick=()=>signInWithPopup(auth,gProv).catch(()=>showToast("Sign-in failed"));
+},500);
 window.doSignOut = ()=>{signOut(auth);showToast("Signed out");};
 
 onAuthStateChanged(auth, async u=>{
@@ -778,16 +782,15 @@ window.submitReport=async()=>{
   const btn=el("sub-btn");
   btn.disabled=true; btn.classList.add("loading");
   try{
-    // 1. Upload photo to Firebase Storage
+    // 1. Photo stored as base64 locally (no Storage needed)
     let imageUrl=null;
     const fi=el("img-input");
     if(fi.files[0]){
-      showToast("Uploading photo... 📸",4000);
-      const file=fi.files[0];
-      const path=`issues/${user.uid}/${Date.now()}_${file.name}`;
-      const ref=sRef(store,path);
-      await uploadBytes(ref,file);
-      imageUrl=await getDownloadURL(ref);
+      imageUrl=await new Promise(resolve=>{
+        const reader=new FileReader();
+        reader.onload=e=>resolve(e.target.result);
+        reader.readAsDataURL(fi.files[0]);
+      });
     }
     // 2. Save issue document to Firestore
     const ilat=lat+(Math.random()-.5)*.003;
