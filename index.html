@@ -127,6 +127,10 @@
   .up-text{font-size:14px;font-weight:500;color:var(--text)}
   .up-sub{font-size:12px;color:var(--muted);margin-top:4px}
   .up-change{width:100%;padding:8px;font-size:12px;color:var(--muted);background:rgba(0,0,0,.04);display:none;text-align:center}
+  .up-remove{width:100%;padding:8px;font-size:12px;color:var(--danger);background:var(--danger-light);display:none;text-align:center;cursor:pointer;}
+  .upload-zone.has-img .up-remove{display:block}
+  .up-remove{width:100%;padding:8px;font-size:12px;color:var(--danger);background:var(--danger-light);display:none;text-align:center;cursor:pointer;}
+  .upload-zone.has-img .up-remove{display:block}
   .upload-zone.has-img .up-change{display:block}
   textarea.fi{width:100%;padding:11px 13px;font-size:14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);resize:none;line-height:1.5;color:var(--text);transition:border-color .15s}
   textarea.fi:focus{outline:none;border-color:var(--accent)}
@@ -245,7 +249,10 @@
   <div class="auth-sub">Report, track and resolve civic issues in your neighbourhood. Together.</div>
   <button class="google-btn" id="google-sign-in-btn">
     <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" alt=""/>
-
+    Continue with Google
+  </button>
+  <button class="google-btn" id="guest-btn" style="margin-top:10px;background:var(--bg);color:var(--muted);border-color:var(--border)">
+    👀 Continue as Guest
   </button>
   <div class="auth-feature"><span class="auth-feature-icon">📸</span><span>Upload photos — Gemini AI auto-detects the issue type</span></div>
   <div class="auth-feature"><span class="auth-feature-icon">🗺️</span><span>Issues pinned live on your neighbourhood map</span></div>
@@ -321,6 +328,7 @@
             </div>
             <img id="up-preview" class="up-preview" alt="preview"/>
             <div class="up-change">📷 Tap to change photo</div>
+            <div class="up-remove" id="up-remove-btn">🗑️ Remove photo</div>
             <input type="file" accept="image/*" id="img-input" style="display:none" onchange="handleImage(this)"/>
           </label>
         </div>
@@ -470,6 +478,51 @@ function checkNearby(){
     },2000);
   }
 }
+window.switchToGoogle=()=>{
+  signInWithPopup(auth,gProv).then(result=>{
+    user=result.user;
+    el("auth-screen").style.display="none";
+    el("main-app").style.display="flex";
+    el("auth-area").innerHTML=`<div style="display:flex;align-items:center;gap:6px">
+      <img class="avatar" src="${result.user.photoURL||''}" onerror="this.style.display='none'" alt=""/>
+      <button class="sign-out-btn" onclick="doSignOut()">Sign out</button>
+    </div>`;
+  }).catch(()=>showToast("Sign-in failed"));
+};
+window.doSignOut=()=>{
+  if(user?.isGuest){
+    user=null;
+    el("auth-screen").style.display="flex";
+    el("main-app").style.display="none";
+  } else {
+    signOut(auth).then(()=>{
+      el("auth-screen").style.display="flex";
+      el("main-app").style.display="none";
+      showToast("Signed out");
+    });
+  }
+};
+window.removePhoto=(e)=>{
+  e.preventDefault();
+  e.stopPropagation();
+  el("upload-zone").classList.remove("has-img");
+  el("up-preview").src="";
+  el("img-input").value="";
+  b64=null; mime=null;
+  if(!el("desc").value.trim()) el("sub-btn").disabled=true;
+};
+document.addEventListener("DOMContentLoaded",()=>{
+  const removeBtn=document.querySelector(".up-remove");
+  if(removeBtn)removeBtn.addEventListener("click",(e)=>{
+    e.preventDefault();
+    e.stopPropagation();
+    el("upload-zone").classList.remove("has-img");
+    el("up-preview").src="";
+    el("img-input").value="";
+    b64=null; mime=null;
+    if(!el("desc").value.trim()) el("sub-btn").disabled=true;
+  });
+});
 window.toggleDark=()=>{const on=!document.documentElement.classList.contains("dark");document.documentElement.classList.toggle("dark",on);document.getElementById("dm-btn").textContent=on?"☀️":"🌙";localStorage.setItem("ch-dark",on?"1":"0");};if(localStorage.getItem("ch-dark")==="1"){document.documentElement.classList.add("dark");document.getElementById("dm-btn").textContent="☀️";}</script>
 </script>
 <script type="module">
@@ -492,7 +545,7 @@ const FB = {
   messagingSenderId: "26124728212",
   appId:             "1:261247282124:web:5888235e6903f359e90b69"
 };
-const GEMINI_KEY = "AQ.Ab8RN6LDrJp8UoXyu94cWtvHvpb7-nkdpmaoDGMVyHI2cgJGhg";
+const GEMINI_KEY = "AQ.Ab8RN6IouumMo3UO4tbut5yBrza8WQySqzrUsebINODrVkNeuw";
 // ════════════════════════════════════════
 
 const GEM_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
@@ -526,6 +579,19 @@ window.signInWithGoogle = ()=>signInWithPopup(auth,gProv).catch(()=>showToast("S
 setTimeout(()=>{
   const btn=document.getElementById("google-sign-in-btn");
   if(btn)btn.onclick=()=>signInWithPopup(auth,gProv).catch(()=>showToast("Sign-in failed"));
+  const guest=document.getElementById("guest-btn");
+  if(guest)guest.onclick=()=>{
+    user={uid:"guest",displayName:"Guest User",photoURL:"",isGuest:true};
+    el("auth-screen").style.display="none";
+    el("main-app").style.display="flex";
+    el("auth-area").innerHTML=`<div style="display:flex;align-items:center;gap:6px">
+      <span style="font-size:12px;color:var(--muted);padding:4px 8px;border:1px solid var(--border);border-radius:20px">👀 Guest</span>
+      <button class="sign-out-btn" onclick="doSignOut()">Sign out</button>
+    </div>`;
+    el("h-loc").textContent="Demo Mode";
+    setTimeout(initMap,150);
+    detectLoc();
+  };
 },500);
 window.doSignOut = ()=>{signOut(auth);showToast("Signed out");};
 
